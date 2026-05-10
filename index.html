@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>瓜哥生死精確預測站 - 線上即時版</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <style>
+        body { font-family: 'PingFang TC', sans-serif; background: #0b0e11; color: #eaecef; text-align: center; padding: 20px; }
+        .card { background: #1e2329; border-radius: 16px; padding: 20px; max-width: 400px; margin: auto; box-shadow: 0 4px 15px rgba(0,0,0,0.5); }
+        .odds-box { background: #2b3139; padding: 10px; border-radius: 8px; margin-bottom: 20px; text-align: left; }
+        .odds-val { color: #f3ba2f; font-weight: bold; float: right; }
+        .btn { width: 100%; padding: 15px; margin: 10px 0; border: none; border-radius: 4px; font-size: 16px; font-weight: bold; cursor: pointer; }
+        .btn-main { background: #f3ba2f; color: black; }
+        .btn-dead { background: #ff4d4d; color: white; }
+        .hidden { display: none; }
+        input { width: 90%; padding: 12px; margin: 10px 0; background: #1e2329; color: white; border: 1px solid #474d57; border-radius: 4px; box-sizing: border-box; }
+    </style>
+</head>
+<body>
+
+    <h1>🎮 瓜哥生死精確預測</h1>
+    
+    <div class="card">
+        <div class="odds-box">
+            <div>總彩池：<span id="totalPool">0</span> 銀幣</div>
+            <hr style="border:0.1px solid #444">
+            <div>不死 賠率：<span class="odds-val" id="o0">2.00</span></div>
+            <div>第一個死 賠率：<span class="odds-val" id="o1">2.00</span></div>
+            <div>第二個死 賠率：<span class="odds-val" id="o2">2.00</span></div>
+            <div>第三個或以後 賠率：<span class="odds-val" id="o3">2.00</span></div>
+        </div>
+
+        <div id="step1">
+            <input type="text" id="pID" placeholder="請輸入遊戲 ID">
+            <input type="number" id="pAmount" value="500000" min="500000">
+            <button class="btn btn-main" onclick="handleChoice(false)">瓜哥不會死 (穩)</button>
+            <button class="btn btn-dead" onclick="handleChoice(true)">瓜哥會死 (拼大獎)</button>
+        </div>
+
+        <div id="step2" class="hidden">
+            <h3>預測第幾個死？</h3>
+            <button class="btn btn-dead" onclick="submitBet(1)">第 1 個死</button>
+            <button class="btn btn-dead" onclick="submitBet(2)">第 2 個死</button>
+            <button class="btn btn-dead" onclick="submitBet(3)">第 3 個或以後</button>
+            <button class="btn" style="background:#555" onclick="back()">⬅️ 返回</button>
+        </div>
+    </div>
+
+    <script>
+        // 這裡已經帶入你提供的 Firebase 資訊
+        const firebaseConfig = {
+            apiKey: "AIzaSyDlJetMBzFH1NNWVv81gW9sTKaGBwKzRCQ",
+            authDomain: "guagebetgame.firebaseapp.com",
+            databaseURL: "https://guagebetgame-default-rtdb.firebaseio.com", // 這裡幫你補上了資料庫網址
+            projectId: "guagebetgame",
+            storageBucket: "guagebetgame.firebasestorage.app",
+            messagingSenderId: "199606961221",
+            appId: "1:199606961221:web:f2205c1c50de5f1dc64f2c"
+        };
+
+        // 初始化 Firebase
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database().ref('guage_bets');
+
+        // 即時更新賠率邏輯
+        db.on('value', (snap) => {
+            const data = snap.val() || {};
+            let pool = { 0:0, 1: 0, 2: 0, 3: 0 };
+            let total = 0;
+            
+            Object.values(data).forEach(b => { 
+                pool[b.type] += b.amount; 
+                total += b.amount; 
+            });
+
+            document.getElementById('totalPool').innerText = total.toLocaleString();
+            for (let i = 0; i <= 3; i++) {
+                let baseOdds = (total === 0 || pool[i] === 0) ? 2.0 : (total / pool[i]);
+                // 給予特定選項額外的獎勵倍率
+                let weight = i === 2 ? 1.2 : (i === 3 ? 1.5 : 1.0);
+                document.getElementById('o' + i).innerText = (Math.max(baseOdds, 1.1) * weight).toFixed(2);
+            }
+        });
+
+        function handleChoice(isDead) {
+            const id = document.getElementById('pID').value;
+            const amt = parseInt(document.getElementById('pAmount').value);
+            if (!id || isNaN(amt) || amt < 500000) return alert("請輸入正確 ID 與至少 500k 金額！");
+            
+            if (isDead) {
+                document.getElementById('step1').classList.add('hidden');
+                document.getElementById('step2').classList.remove('hidden');
+            } else {
+                submitBet(0);
+            }
+        }
+
+        function submitBet(type) {
+            const id = document.getElementById('pID').value;
+            const amt = parseInt(document.getElementById('pAmount').value);
+            db.push({ id, amount: amt, type, time: Date.now() })
+            .then(() => {
+                alert("下注成功！祝你好運。");
+                location.reload();
+            })
+            .catch((error) => {
+                alert("下注失敗，請檢查資料庫規則設定！");
+                console.error(error);
+            });
+        }
+
+        function back() {
+            document.getElementById('step1').classList.remove('hidden');
+            document.getElementById('step2').classList.add('hidden');
+        }
+    </script>
+</body>
+</html>
